@@ -39,8 +39,8 @@ Assessment source: Factory_Traffic_Bay_Interlock_Assessment.docx.pdf (CSI Smart 
 - [x] Include REST Client examples, Postman collection, and API guide.
 - [x] Include this plan, a continuation prompt, and a technical submission summary.
 - [x] Final clean-copy install, 26 backend tests, production build, and both Chrome tests pass.
-- [ ] Commit and push the complete project directly to `main`.
-- [ ] Generate and inspect a source ZIP excluding dependencies, local databases, credentials, and Git metadata.
+- [x] Commit and push the complete project directly to `main`.
+- [x] Generate and inspect a source ZIP excluding dependencies, local databases, credentials, and Git metadata.
 
 ## 6. Candidate submission — remaining
 1. Open the project, run it locally, and review the six README sections and AI-use disclosure.
@@ -57,3 +57,5 @@ Assessment source: Factory_Traffic_Bay_Interlock_Assessment.docx.pdf (CSI Smart 
 6. Vehicle TTL only after an explicit policy for missing clearance, especially emergencies.
 
 Verification recorded on 7 December 2026: Node 26.13, 26 backend tests passed, 2 Chrome tests passed (49.4 s), clean-source npm ci/build passed, npm reported 0 advisories.
+
+Delivery: the implementation was pushed directly to main; a validated source archive was generated as Factory-Floor-Traffic-Bay-Interlock-System.zip. The archive is delivered separately from the repository.
