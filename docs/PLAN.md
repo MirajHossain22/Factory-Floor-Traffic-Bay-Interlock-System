@@ -65,3 +65,8 @@ Delivery: the implementation was pushed directly to main; a validated source arc
 - [x] Keep existing API integration and safety behavior.
 - [x] Verify production build and desktop/mobile operator browser flow.
 - [x] Both Chrome suites pass after redesign, including controller faults and recovery (49.2 s).
+
+## Button and control polish
+- Applied Impeccable polish/craft-floor guidance from https://github.com/pbakaus/impeccable (read locally; its optional context launcher was unavailable).
+- Added consistent authored SVG icons, primary/secondary/emergency button styles, manual selected states, visible command progress, compact control groups, and responsive spacing.
+- Preserved all operator commands and backend behavior.
