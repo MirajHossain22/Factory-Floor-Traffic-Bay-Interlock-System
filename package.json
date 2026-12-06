@@ -1,0 +1,15 @@
+{
+  "name": "csi-bay-interlock",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix frontend install",
+    "backend": "npm --prefix backend start",
+    "frontend": "npm --prefix frontend run dev",
+    "test": "npm --prefix backend test",
+    "build": "npm --prefix frontend run build",
+    "test:e2e": "npm --prefix frontend run test:e2e"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

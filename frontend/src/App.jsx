@@ -1,0 +1,135 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from './api.js';
+
+const DIRS = ['NORTH', 'SOUTH', 'EAST', 'WEST'];
+const TYPES = ['EMERGENCY', 'TRUCK', 'FORKLIFT', 'EMPLOYEE_VEHICLE'];
+const EVENT_TYPES = ['', 'VEHICLE_ARRIVED', 'VEHICLE_CLEARED', 'PHASE_CHANGE', 'MODE_CHANGE', 'EMERGENCY_PREEMPT', 'MANUAL_GREEN_REQUEST', 'COMMAND_TIMEOUT', 'CONTROLLER_ACK', 'CONTROLLER_NACK', 'CONTROLLER_OFFLINE', 'EVENT_STALE'];
+const MODES = ['', 'AUTOMATIC', 'MANUAL', 'EMERGENCY', 'DEGRADED', 'FAIL_SAFE'];
+let uid = 0; const nid = () => `ui-${Date.now()}-${++uid}`;
+
+const Lamp = ({ s, label }) => <span className={`lamp ${s}`} role="img" aria-label={`${label}: ${s}`} title={`${label}: ${s}`} />;
+function Arm({ d, st }) {
+  const q = st.queues[d];
+  return (
+    <div className={`arm ${d}`}>
+      <b>{d}</b>
+      <div className="lamps"><Lamp s={st.desired_signals[d]} label="desired" /><Lamp s={st.actual_signals[d]} label="actual" /></div>
+      <small>desired / actual</small>
+      <div className="q">Queue {q.count}{q.highest_priority ? ` · ${q.highest_priority}` : ''}{q.count ? ` · ${q.oldest_wait_s}s` : ''}</div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [list, setList] = useState([]); const [jid, setJid] = useState('junction-a');
+  const [st, setSt] = useState(null); const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false); const [log, setLog] = useState([]);
+  const [hist, setHist] = useState([]); const [filter, setFilter] = useState({ type: '', direction: '', mode: '' });
+  const [form, setForm] = useState({ direction: 'NORTH', type: 'TRUCK' }); const [newJ, setNewJ] = useState({ id: '', name: '' });
+  const seqs = useRef({}); const activeView = useRef(null); const requestNumber = useRef(0);
+  const viewKey = JSON.stringify([jid, filter]); activeView.current = viewKey;
+
+  const refresh = useCallback(async () => {
+    const view = JSON.stringify([jid, filter]); const request = ++requestNumber.current;
+    try {
+      const [s, l, h] = await Promise.all([api.junction(jid), api.junctions(), api.history(jid, filter)]);
+      if (activeView.current !== view || request !== requestNumber.current) return;
+      setSt(s); setList(l.junctions); setHist(h.events); setErr((e) => (e?.sticky ? e : null));
+    } catch (e) { if (activeView.current !== view || request !== requestNumber.current) return; setErr({ msg: e.code === 'OFFLINE' ? 'Backend is offline — retrying…' : e.message }); }
+  }, [jid, filter]);
+  useEffect(() => { refresh(); const t = setInterval(refresh, 1000); return () => clearInterval(t); }, [refresh]);   // polling
+
+  // wrapper: disables buttons while in flight, shows rejected commands as banners
+  const act = async (fn, label) => {
+    setBusy(true);
+    try { const r = await fn(); setLog((l) => [`${label}: ${JSON.stringify(r)}`, ...l].slice(0, 12)); setErr(null); }
+    catch (e) { setErr({ msg: `${label} rejected: ${e.message}`, sticky: true }); setLog((l) => [`${label} ✗ ${e.code || e.message}`, ...l].slice(0, 12)); }
+    finally { setBusy(false); refresh(); }
+  };
+  const send = (o) => { // builds a valid telemetry event with the next sequence number for that vehicle
+    const vid = o.vehicle_id; const key = `${jid}:${vid}`; const seq = (seqs.current[key] = Math.max(seqs.current[key] ?? 0, st?.known_sequences?.[vid] ?? 0) + 1);
+    return api.event({ event_id: o.event_id ?? nid(), junction_id: jid, timestamp: new Date().toISOString(), sequence_no: seq, ...o });
+  };
+  const arrive = (direction, vehicle_type, vid = `${vehicle_type[0]}-${nid().slice(-5)}`) => send({ vehicle_id: vid, event_type: 'VEHICLE_ARRIVED', vehicle_type, direction });
+  const clear = (v) => send({ vehicle_id: v.vehicle_id, event_type: 'VEHICLE_CLEARED', vehicle_type: v.type, direction: v.direction });
+  const manual = (direction, priority = 1) => api.command(jid, { type: 'MANUAL_GREEN_REQUEST', direction, operator_id: 'console', priority, duration_s: 30 });
+
+  const stress = () => act(async () => {
+    const dupId = nid(); const amb = `AMB-${nid().slice(-4)}`;
+    const calls = [
+      arrive('NORTH', 'TRUCK'),
+      api.event({ event_id: dupId, junction_id: jid, vehicle_id: amb, event_type: 'VEHICLE_ARRIVED', vehicle_type: 'EMERGENCY', direction: 'EAST', sequence_no: 1, timestamp: new Date().toISOString() }),
+      api.event({ event_id: dupId, junction_id: jid, vehicle_id: amb, event_type: 'VEHICLE_ARRIVED', vehicle_type: 'EMERGENCY', direction: 'EAST', sequence_no: 1, timestamp: new Date().toISOString() }), // duplicate
+      manual('WEST', 1),
+      api.event({ event_id: nid(), junction_id: jid, vehicle_id: 'late', event_type: 'VEHICLE_CLEARED', vehicle_type: 'FORKLIFT', direction: 'SOUTH', sequence_no: 2, timestamp: new Date().toISOString() }), // out-of-order pair
+      api.event({ event_id: nid(), junction_id: jid, vehicle_id: 'late', event_type: 'VEHICLE_ARRIVED', vehicle_type: 'FORKLIFT', direction: 'SOUTH', sequence_no: 1, timestamp: new Date().toISOString() }),
+    ];
+    const res = await Promise.allSettled(calls);
+    return res.map((r) => (r.status === 'fulfilled' ? (r.value.status ?? 'ok') : `✗ ${r.reason.code}`));
+  }, 'Stress test');
+
+  if (!st || st.id !== jid) return <div className="wrap">{err ? <div className="banner">{err.msg}</div> : <p>Loading…</p>}</div>;
+  const unhealthy = ['DEGRADED', 'FAIL_SAFE'].includes(st.mode);
+  return (
+    <div className="wrap">
+      {err && <div className="banner" role="alert">{err.msg} <button onClick={() => setErr(null)}>Dismiss</button></div>}
+      <header>
+        <h1>Bay Interlock Console</h1>
+        <select aria-label="Junction" disabled={busy} value={jid} onChange={(e) => setJid(e.target.value)}>{list.map((j) => <option key={j.id} value={j.id}>{j.name} ({j.mode})</option>)}</select>
+        <form className="inline" onSubmit={(e) => { e.preventDefault(); act(async () => { const r = await api.create(newJ); setJid(r.id); setNewJ({ id: '', name: '' }); return r.id; }, 'Create junction'); }}>
+          <label>Junction ID<input placeholder="e.g. junction-b" value={newJ.id} onChange={(e) => setNewJ({ ...newJ, id: e.target.value })} required /></label>
+          <label>Junction name<input placeholder="e.g. Junction B" value={newJ.name} onChange={(e) => setNewJ({ ...newJ, name: e.target.value })} /></label>
+          <button disabled={busy}>+ Junction</button>
+        </form>
+      </header>
+
+      <section className="grid">
+        <div className="card">
+          <h2>Live intersection <span className={`mode ${st.mode}`}>{st.mode}</span></h2>
+          <div className="cross">
+            {DIRS.map((d) => <Arm key={d} d={d} st={st} />)}
+            <div className="center">{st.phase.state}<small>{st.phase.axis}{st.phase.remaining_ms != null ? ` · ${(st.phase.remaining_ms / 1000).toFixed(1)}s` : ''}</small></div>
+          </div>
+          <p>Controller: <b>{st.controller.status}</b> {st.pending_command ? `· awaiting ACK ${st.pending_command.command_id}` : ''} {st.diverged && <span className="warn">desired ≠ actual</span>}</p>
+          {st.manual && <p>Manual: {st.manual.operator} → {st.manual.axis} until {new Date(st.manual.expiresAt).toLocaleTimeString()}</p>}
+          <p><small>Scores NS {st.scores.NS.score.toFixed(1)} · EW {st.scores.EW.score.toFixed(1)}</small></p>
+        </div>
+
+        <div className="card">
+          <h2>Operator & simulation</h2>
+          <div className="row">
+            <select aria-label="Vehicle direction" value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value })}>{DIRS.map((d) => <option key={d}>{d}</option>)}</select>
+            <select aria-label="Vehicle type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{TYPES.map((d) => <option key={d}>{d}</option>)}</select>
+            <button disabled={busy} onClick={() => act(() => arrive(form.direction, form.type), 'Arrival')}>Vehicle arrives</button>
+            <button disabled={busy} className="danger" onClick={() => act(() => arrive(form.direction, 'EMERGENCY'), 'Emergency')}>Emergency</button>
+          </div>
+          <div className="row">
+            {DIRS.map((d) => <button key={d} disabled={busy || unhealthy || st.mode === 'EMERGENCY'} onClick={() => act(() => manual(d), `Manual ${d}`)}>Manual green {d}</button>)}
+            <button disabled={busy} onClick={() => act(() => api.command(jid, { type: 'RETURN_TO_AUTOMATIC', operator_id: 'console' }), 'Return to automatic')}>Return to automatic</button>
+          </div>
+          <p><small>Recovery: select auto-ACK, wait for ALL_RED, then return to automatic.</small></p>
+          <div className="row"><b>Controller:</b>
+            {[['ACK', 0], ['NACK', 0], ['OFFLINE', 0], ['TIMEOUT', 0], ['ACK', 2000]].map(([r, d]) => <button key={r + d} disabled={busy} onClick={() => act(() => api.ack({ junction_id: jid, result: r, delay_ms: d }), `${r}${d ? ` +${d}ms` : ''}`)}>{r}{d ? ` (delayed ${d / 1000}s)` : ''}</button>)}
+            <button disabled={busy} onClick={() => act(() => api.ack({ junction_id: jid, result: 'AUTO' }), 'Controller auto')}>Controller → auto-ACK</button>
+          </div>
+          <div className="row"><button className="primary" disabled={busy} onClick={stress}>Concurrent stress test</button></div>
+          <details><summary>Queued vehicles ({st.vehicles.length})</summary>
+            {st.vehicles.map((v) => <div key={v.vehicle_id} className="veh">{v.vehicle_id} · {v.type} · {v.direction} · {v.wait_s}s <button disabled={busy} onClick={() => act(() => clear(v), 'Clear')}>clear</button></div>)}
+          </details>
+          <ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Audit history</h2>
+        <div className="row">
+          <select aria-label="Filter type" value={filter.type} onChange={(e) => setFilter({ ...filter, type: e.target.value })}>{EVENT_TYPES.map((t) => <option key={t} value={t}>{t || 'any event type'}</option>)}</select>
+          <select aria-label="Filter direction" value={filter.direction} onChange={(e) => setFilter({ ...filter, direction: e.target.value })}>{['', ...DIRS].map((t) => <option key={t} value={t}>{t || 'any direction'}</option>)}</select>
+          <select aria-label="Filter mode" value={filter.mode} onChange={(e) => setFilter({ ...filter, mode: e.target.value })}>{MODES.map((t) => <option key={t} value={t}>{t || 'any mode'}</option>)}</select>
+        </div>
+        <div className="scroll"><table><thead><tr><th>#</th><th>Time</th><th>Type</th><th>Dir</th><th>Mode</th><th>Details</th></tr></thead>
+          <tbody>{hist.map((h) => <tr key={h.id}><td>{h.id}</td><td>{new Date(h.ts).toLocaleTimeString()}</td><td>{h.type}</td><td>{h.direction}</td><td>{h.mode}</td><td><code>{JSON.stringify(h.details)}</code></td></tr>)}</tbody></table></div>
+      </section>
+    </div>
+  );
+}

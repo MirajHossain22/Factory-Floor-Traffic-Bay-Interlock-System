@@ -1,0 +1,7 @@
+﻿Implemented a Node.js/SQLite backend and React operator console with separate transport, domain, persistence, runtime, and simulated-controller layers. A per-junction actor serializes telemetry, commands, timers, and acknowledgements. State, deduplication records, and immutable audit entries commit atomically before controller dispatch.
+
+The engine implements ACK-based yellow/all-red clearance, deterministic queue/priority/wait/starvation scheduling, emergency preemption, manual arbitration/expiry, and degraded/fail-safe recovery. The console supports live desired/actual signals, queues, controller simulation, a concurrent stress test, dynamic junctions, and filtered history.
+
+Verification includes domain/fuzz and regression tests, 50 concurrent HTTP submissions, SQLite rollback/immutability and restart checks, a production frontend build, and Chrome interaction/failure-recovery tests.
+
+Trade-offs: single backend process, simulated hardware, local evaluation without authentication, indefinite dedupe/audit retention, and polling. MQTT is optional and omitted. Real PLC integration needs independent safety hardware and physical-state reconciliation. README documents these limits and AI assistance from Claude and Codex.

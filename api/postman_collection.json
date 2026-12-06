@@ -1,0 +1,300 @@
+{
+ "info": {
+  "name": "Bay Interlock",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "variable": [
+  {
+   "key": "base",
+   "value": "http://localhost:4000"
+  }
+ ],
+ "item": [
+  {
+   "name": "health",
+   "request": {
+    "method": "GET",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/health",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "health"
+     ]
+    }
+   }
+  },
+  {
+   "name": "vehicle arrives",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/telemetry/events",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "telemetry",
+      "events"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\"event_id\":\"e-1\",\"junction_id\":\"junction-a\",\"vehicle_id\":\"TRK-1\",\"event_type\":\"VEHICLE_ARRIVED\",\"vehicle_type\":\"TRUCK\",\"direction\":\"NORTH\",\"sequence_no\":1,\"timestamp\":\"2026-12-07T05:00:00Z\"}"
+    }
+   }
+  },
+  {
+   "name": "emergency",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/telemetry/events",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "telemetry",
+      "events"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\"event_id\":\"e-2\",\"vehicle_id\":\"AMB-1\",\"event_type\":\"VEHICLE_ARRIVED\",\"vehicle_type\":\"EMERGENCY\",\"direction\":\"EAST\",\"sequence_no\":1,\"timestamp\":\"2026-12-07T05:00:01Z\"}"
+    }
+   }
+  },
+  {
+   "name": "vehicle cleared",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/telemetry/events",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "telemetry",
+      "events"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\"event_id\":\"e-3\",\"vehicle_id\":\"TRK-1\",\"event_type\":\"VEHICLE_CLEARED\",\"vehicle_type\":\"TRUCK\",\"direction\":\"NORTH\",\"sequence_no\":2,\"timestamp\":\"2026-12-07T05:00:09Z\"}"
+    }
+   }
+  },
+  {
+   "name": "manual green",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/junctions/junction-a/commands",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "junctions",
+      "junction-a",
+      "commands"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\"type\":\"MANUAL_GREEN_REQUEST\",\"direction\":\"WEST\",\"operator_id\":\"op1\",\"duration_s\":30,\"priority\":1}"
+    }
+   }
+  },
+  {
+   "name": "return to automatic",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/junctions/junction-a/commands",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "junctions",
+      "junction-a",
+      "commands"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\"type\":\"RETURN_TO_AUTOMATIC\",\"operator_id\":\"op1\"}"
+    }
+   }
+  },
+  {
+   "name": "controller NACK (applies to in-flight or next command)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/controller/ack",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "controller",
+      "ack"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\"junction_id\":\"junction-a\",\"result\":\"NACK\"}"
+    }
+   }
+  },
+  {
+   "name": "controller delayed ACK 2s / OFFLINE / TIMEOUT / AUTO (restore normal)",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/controller/ack",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "controller",
+      "ack"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\"junction_id\":\"junction-a\",\"result\":\"ACK\",\"delay_ms\":2000}"
+    }
+   }
+  },
+  {
+   "name": "create junction",
+   "request": {
+    "method": "POST",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/junctions",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "junctions"
+     ]
+    },
+    "body": {
+     "mode": "raw",
+     "raw": "{\"id\":\"junction-b\",\"name\":\"Junction B\"}"
+    }
+   }
+  },
+  {
+   "name": "state",
+   "request": {
+    "method": "GET",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/junctions/junction-a",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "junctions",
+      "junction-a"
+     ]
+    }
+   }
+  },
+  {
+   "name": "history (filters: type, direction, mode, since, limit)",
+   "request": {
+    "method": "GET",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "url": {
+     "raw": "{{base}}/api/junctions/junction-a/history?type=PHASE_CHANGE&limit=50",
+     "host": [
+      "{{base}}"
+     ],
+     "path": [
+      "api",
+      "junctions",
+      "junction-a",
+      "history"
+     ]
+    }
+   }
+  }
+ ]
+}

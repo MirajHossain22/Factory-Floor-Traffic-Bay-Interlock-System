@@ -1,0 +1,47 @@
+@base = http://localhost:4000
+### health
+GET {{base}}/api/health
+### vehicle arrives
+POST {{base}}/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"e-1","junction_id":"junction-a","vehicle_id":"TRK-1","event_type":"VEHICLE_ARRIVED","vehicle_type":"TRUCK","direction":"NORTH","sequence_no":1,"timestamp":"2026-12-07T05:00:00Z"}
+### emergency
+POST {{base}}/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"e-2","vehicle_id":"AMB-1","event_type":"VEHICLE_ARRIVED","vehicle_type":"EMERGENCY","direction":"EAST","sequence_no":1,"timestamp":"2026-12-07T05:00:01Z"}
+### vehicle cleared
+POST {{base}}/api/telemetry/events
+Content-Type: application/json
+
+{"event_id":"e-3","vehicle_id":"TRK-1","event_type":"VEHICLE_CLEARED","vehicle_type":"TRUCK","direction":"NORTH","sequence_no":2,"timestamp":"2026-12-07T05:00:09Z"}
+### manual green
+POST {{base}}/api/junctions/junction-a/commands
+Content-Type: application/json
+
+{"type":"MANUAL_GREEN_REQUEST","direction":"WEST","operator_id":"op1","duration_s":30,"priority":1}
+### return to automatic
+POST {{base}}/api/junctions/junction-a/commands
+Content-Type: application/json
+
+{"type":"RETURN_TO_AUTOMATIC","operator_id":"op1"}
+### controller NACK (applies to in-flight or next command)
+POST {{base}}/api/controller/ack
+Content-Type: application/json
+
+{"junction_id":"junction-a","result":"NACK"}
+### controller delayed ACK 2s / OFFLINE / TIMEOUT / AUTO (restore normal)
+POST {{base}}/api/controller/ack
+Content-Type: application/json
+
+{"junction_id":"junction-a","result":"ACK","delay_ms":2000}
+### create junction
+POST {{base}}/api/junctions
+Content-Type: application/json
+
+{"id":"junction-b","name":"Junction B"}
+### state
+GET {{base}}/api/junctions/junction-a
+### history (filters: type, direction, mode, since, limit)
+GET {{base}}/api/junctions/junction-a/history?type=PHASE_CHANGE&limit=50
