@@ -14,7 +14,7 @@ function Arm({ d, st }) {
     <div className={`arm ${d}`}>
       <b>{d}</b>
       <div className="lamps"><Lamp s={st.desired_signals[d]} label="desired" /><Lamp s={st.actual_signals[d]} label="actual" /></div>
-      <small>desired / actual</small>
+      <small>desired / actual</small><span className="signal-text">{st.actual_signals[d]}</span>
       <div className="q">Queue {q.count}{q.highest_priority ? ` · ${q.highest_priority}` : ''}{q.count ? ` · ${q.oldest_wait_s}s` : ''}</div>
     </div>
   );
@@ -74,7 +74,7 @@ export default function App() {
     <div className="wrap">
       {err && <div className="banner" role="alert">{err.msg} <button onClick={() => setErr(null)}>Dismiss</button></div>}
       <header>
-        <h1>Bay Interlock Console</h1>
+        <div className="brand"><span className="brand-mark" aria-hidden="true">II</span><div><span className="eyebrow">CSI SMART TECH / OPERATIONS</span><h1>Bay Interlock Console</h1></div></div>
         <select aria-label="Junction" disabled={busy} value={jid} onChange={(e) => setJid(e.target.value)}>{list.map((j) => <option key={j.id} value={j.id}>{j.name} ({j.mode})</option>)}</select>
         <form className="inline" onSubmit={(e) => { e.preventDefault(); act(async () => { const r = await api.create(newJ); setJid(r.id); setNewJ({ id: '', name: '' }); return r.id; }, 'Create junction'); }}>
           <label>Junction ID<input placeholder="e.g. junction-b" value={newJ.id} onChange={(e) => setNewJ({ ...newJ, id: e.target.value })} required /></label>
@@ -83,6 +83,12 @@ export default function App() {
         </form>
       </header>
 
+      <div className="page-heading"><div><span className="eyebrow">FACTORY FLOOR CONTROL</span><h2>{st.name}</h2><p>Monitor traffic, coordinate access, and keep every movement visible.</p></div><span className="connection">{err ? 'Connection needs attention' : 'Live updates / every second'}</span></div>
+      <section className="metrics" aria-label="Junction overview">
+        <div><span>Vehicles waiting</span><strong>{st.vehicles.length}</strong><small>Across all four approaches</small></div>
+        <div><span>Controller</span><strong className={unhealthy ? 'warn' : ''}>{st.controller.status.replaceAll('_', ' ')}</strong><small>{st.pending_command ? 'Awaiting confirmation' : 'No command in flight'}</small></div>
+        <div><span>Signal agreement</span><strong>{st.diverged ? 'Pending' : 'Matched'}</strong><small>Desired vs. last confirmed output</small></div>
+      </section>
       <section className="grid">
         <div className="card">
           <h2>Live intersection <span className={`mode ${st.mode}`}>{st.mode}</span></h2>
@@ -96,19 +102,19 @@ export default function App() {
         </div>
 
         <div className="card">
-          <h2>Operator & simulation</h2>
+          <h2>Operator & simulation</h2><p className="section-note">Send an intent. The controller manages safe clearance.</p><h3>01 / Vehicle telemetry</h3>
           <div className="row">
             <select aria-label="Vehicle direction" value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value })}>{DIRS.map((d) => <option key={d}>{d}</option>)}</select>
             <select aria-label="Vehicle type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{TYPES.map((d) => <option key={d}>{d}</option>)}</select>
             <button disabled={busy} onClick={() => act(() => arrive(form.direction, form.type), 'Arrival')}>Vehicle arrives</button>
             <button disabled={busy} className="danger" onClick={() => act(() => arrive(form.direction, 'EMERGENCY'), 'Emergency')}>Emergency</button>
           </div>
-          <div className="row">
+          <h3>02 / Manual access</h3><div className="row">
             {DIRS.map((d) => <button key={d} disabled={busy || unhealthy || st.mode === 'EMERGENCY'} onClick={() => act(() => manual(d), `Manual ${d}`)}>Manual green {d}</button>)}
             <button disabled={busy} onClick={() => act(() => api.command(jid, { type: 'RETURN_TO_AUTOMATIC', operator_id: 'console' }), 'Return to automatic')}>Return to automatic</button>
           </div>
           <p><small>Recovery: select auto-ACK, wait for ALL_RED, then return to automatic.</small></p>
-          <div className="row"><b>Controller:</b>
+          <h3>03 / Controller simulation</h3><div className="row">
             {[['ACK', 0], ['NACK', 0], ['OFFLINE', 0], ['TIMEOUT', 0], ['ACK', 2000]].map(([r, d]) => <button key={r + d} disabled={busy} onClick={() => act(() => api.ack({ junction_id: jid, result: r, delay_ms: d }), `${r}${d ? ` +${d}ms` : ''}`)}>{r}{d ? ` (delayed ${d / 1000}s)` : ''}</button>)}
             <button disabled={busy} onClick={() => act(() => api.ack({ junction_id: jid, result: 'AUTO' }), 'Controller auto')}>Controller → auto-ACK</button>
           </div>
@@ -116,19 +122,19 @@ export default function App() {
           <details><summary>Queued vehicles ({st.vehicles.length})</summary>
             {st.vehicles.map((v) => <div key={v.vehicle_id} className="veh">{v.vehicle_id} · {v.type} · {v.direction} · {v.wait_s}s <button disabled={busy} onClick={() => act(() => clear(v), 'Clear')}>clear</button></div>)}
           </details>
-          <ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
+          <p className="eyebrow activity-label">RECENT ACTIONS</p><ul className="log" aria-live="polite">{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
         </div>
       </section>
 
       <section className="card">
-        <h2>Audit history</h2>
+        <h2>Audit history</h2><p className="section-note">A permanent record of junction activity. Most recent events appear first.</p>
         <div className="row">
           <select aria-label="Filter type" value={filter.type} onChange={(e) => setFilter({ ...filter, type: e.target.value })}>{EVENT_TYPES.map((t) => <option key={t} value={t}>{t || 'any event type'}</option>)}</select>
           <select aria-label="Filter direction" value={filter.direction} onChange={(e) => setFilter({ ...filter, direction: e.target.value })}>{['', ...DIRS].map((t) => <option key={t} value={t}>{t || 'any direction'}</option>)}</select>
           <select aria-label="Filter mode" value={filter.mode} onChange={(e) => setFilter({ ...filter, mode: e.target.value })}>{MODES.map((t) => <option key={t} value={t}>{t || 'any mode'}</option>)}</select>
         </div>
         <div className="scroll"><table><thead><tr><th>#</th><th>Time</th><th>Type</th><th>Dir</th><th>Mode</th><th>Details</th></tr></thead>
-          <tbody>{hist.map((h) => <tr key={h.id}><td>{h.id}</td><td>{new Date(h.ts).toLocaleTimeString()}</td><td>{h.type}</td><td>{h.direction}</td><td>{h.mode}</td><td><code>{JSON.stringify(h.details)}</code></td></tr>)}</tbody></table></div>
+          <tbody>{hist.length === 0 && <tr><td colSpan="6" className="empty-state">No events match these filters.</td></tr>}{hist.map((h) => <tr key={h.id}><td>{h.id}</td><td>{new Date(h.ts).toLocaleTimeString()}</td><td>{h.type}</td><td>{h.direction}</td><td>{h.mode}</td><td><code>{JSON.stringify(h.details)}</code></td></tr>)}</tbody></table></div>
       </section>
     </div>
   );

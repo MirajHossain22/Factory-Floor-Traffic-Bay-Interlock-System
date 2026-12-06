@@ -59,3 +59,9 @@ Assessment source: Factory_Traffic_Bay_Interlock_Assessment.docx.pdf (CSI Smart 
 Verification recorded on 7 December 2026: Node 26.13, 26 backend tests passed, 2 Chrome tests passed (49.4 s), clean-source npm ci/build passed, npm reported 0 advisories.
 
 Delivery: the implementation was pushed directly to main; a validated source archive was generated as Factory-Floor-Traffic-Bay-Interlock-System.zip. The archive is delivered separately from the repository.
+
+## Console design update
+- [x] Apply UI/UX Pro Max guidance: restrained industrial palette, clear typography, overview metrics, grouped controls, text signal labels, accessible focus states, and responsive layout.
+- [x] Keep existing API integration and safety behavior.
+- [x] Verify production build and desktop/mobile operator browser flow.
+- [x] Both Chrome suites pass after redesign, including controller faults and recovery (49.2 s).
