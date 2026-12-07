@@ -1,6 +1,25 @@
+<div align="center">
+
 # Factory Floor Traffic & Bay Interlock System
 
+**An operator console for simulated factory traffic, safe clearance, and bay control.**
+
+![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-339933?logo=nodedotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-persistent-003B57?logo=sqlite&logoColor=white)
+![PLC](https://img.shields.io/badge/PLC-simulated-E3A008)
+
+[Quick start](#quick-start) · [Live demo hosting](#live-demo-hosting) · [Architecture](#1-architecture--concurrency-strategy) · [API guide](api/README.md)
+
+</div>
+
+![Desktop operator console](docs/console-desktop.png)
+
 CSI Smart Tech assessment implementation: Node.js REST API, a pure domain engine, SQLite persistence, a simulated PLC, and a React operator console.
+
+Manage vehicle arrivals, emergency preemption, manual overrides, controller faults, and audit history from one console. SQLite preserves junction state across backend restarts. This is a simulator for assessment and demonstration, not a commissioned industrial controller.
+
+## Quick start
 
 Requires **Node >= 22.12** (tested on Node 26.13) and npm. Open this repository folder in VS Code.
 
@@ -17,7 +36,36 @@ Console: http://localhost:5173. API: http://127.0.0.1:4000. The backend binds to
 
 Browser checks: `npm run test:e2e` uses installed Google Chrome and isolated in-memory servers on ports 43100/43174. To use Playwright Chromium, run `cd frontend && npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium`. No assessment database is touched by tests.
 
-API examples: [REST Client requests](api/requests.http), [Postman collection](api/postman_collection.json), and [API guide](api/README.md). Delivery checklist: [PLAN](docs/PLAN.md). Continuing in Codex: [MASTER_PROMPT](MASTER_PROMPT.md).
+API examples: [REST Client requests](api/requests.http), [Postman collection](api/postman_collection.json), and [API guide](api/README.md).
+
+### Try the demo
+
+1. Add a vehicle arrival and watch the queue and desired/actual signals.
+2. Introduce an emergency on the opposing axis; observe yellow and all-red clearance before green.
+3. Try manual control, then simulate a controller fault and inspect the audit history.
+4. Restore auto-ACK and return to automatic using the recovery procedure below.
+
+## Live demo hosting
+
+**Recommended: Render, with a static frontend and a paid Node web service with a persistent disk.** This matches the existing long-running actor timers and SQLite database without changing the domain engine. Use one backend instance. The production frontend needs an `/api` rewrite; Vite's development proxy is not included in the build.
+
+| Component | Render setting |
+| --- | --- |
+| Backend | Node Web Service; repository root directory; build command `node --version`; start command `npm run backend` |
+| Backend environment | `HOST=0.0.0.0`, `NODE_VERSION=22.22.0`, `DB_PATH=/var/data/interlock.db`; use Render's supplied `PORT` |
+| Persistent storage | Attach a disk at `/var/data` on a paid service |
+| Health check | `/api/health` |
+| Frontend | Static Site; repository root directory; build command `npm --prefix frontend ci && npm run build`; publish directory `frontend/dist` |
+| Frontend environment | `NODE_VERSION=22.22.0` |
+| Frontend rewrite | Source `/api/*`; destination `https://YOUR-BACKEND.onrender.com/api/*`; action **Rewrite** |
+
+Replace the backend hostname after creating the service. Check `/api/health` through the frontend URL, then test an arrival, command, history filter, and backend restart before sharing the demo. Hosting has not been provisioned or verified remotely.
+
+Render's free backend is suitable only for a disposable demonstration: it sleeps after 15 idle minutes and loses SQLite data on restart, redeploy, or spin-down. For a free demo, omit the disk and use `DB_PATH=/tmp/interlock.db`. Railway with a volume is another suitable option; Hobby starts at $5/month with resource usage counted toward that amount. GitHub Pages alone cannot run this backend.
+
+The API currently has no authentication or rate limits. A public demo gives all visitors control of the same simulated junctions and stores their activity. Use synthetic data; add access control and resource limits before an unrestricted or long-lived deployment. Never connect this demo to physical equipment.
+
+Hosting references: [Render web services](https://render.com/docs/web-services), [persistent disks](https://render.com/docs/disks), [free-tier limits](https://render.com/docs/free), [rewrite rules](https://render.com/docs/redirects-rewrites), and [Railway pricing](https://docs.railway.com/pricing).
 
 ## 1. Architecture & Concurrency Strategy
 
@@ -85,9 +133,9 @@ The HTTP integration test kills/restarts a child backend using the same SQLite d
 
 Implemented: required REST endpoints, domain separation, deterministic scheduling, safe transitions, manual arbitration/expiry, emergency preemption, desired/actual tracking, controller fault simulation and recovery, persistence, immutable/filterable audit, dynamic junction creation, responsive console, and error/loading/disabled states.
 
-Validation: **26 backend tests and 2 Chrome tests pass**, including a fresh-source install/build check. `npm test` includes original invariants/fuzz plus regression and real-HTTP concurrency/restart tests. `npm run build` produces the frontend bundle. Browser tests cover console controls, junction management, history filters, mobile overflow, offline feedback, controller failures and recovery. See [PLAN](docs/PLAN.md) for the final recorded results.
+Validation: **26 backend tests and 2 Chrome tests pass**. `npm test` includes original invariants/fuzz plus regression and real-HTTP concurrency/restart tests. `npm run build` produces the frontend bundle. Browser tests cover console controls, junction management, history filters, mobile overflow, offline feedback, controller failures and recovery.
 
-Future work, in order: real PLC reconciliation/watchdog; authentication/authorization; monotonic timing and durable outbox; database-backed sequence/dedupe retention and multi-process ownership; optional MQTT/SSE; configurable scoring controls in the UI. See the plan for submission steps still requiring the candidate.
+Future work, in order: real PLC reconciliation/watchdog; authentication/authorization; monotonic timing and durable outbox; database-backed sequence/dedupe retention and multi-process ownership; optional MQTT/SSE; configurable scoring controls in the UI. Planning and continuation documents are retained locally and excluded from Git tracking.
 
 ## 6. AI / Tool Usage
 
@@ -96,3 +144,5 @@ Claude generated the supplied scaffold, initial engine, tests, console, and draf
 This disclosure does not claim that the candidate personally wrote or reviewed every line. Before submitting, the candidate should run the project and be able to explain the actor queue, atomic persistence, clearance timing, arbitration policy, and limits of simulated controller acknowledgements.
 
 Console screenshots: [desktop](docs/console-desktop.png) and [mobile](docs/console-mobile.png).
+
+README presentation draws on the badges and navigation resources collected in [Beautify GitHub Profile](https://github.com/rzashakeri/beautify-github-profile). It is a reference collection, not an installed Codex skill.

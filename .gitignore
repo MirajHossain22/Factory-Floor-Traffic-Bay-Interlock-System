@@ -7,3 +7,7 @@ backend/data
 
 frontend/test-results/
 frontend/playwright-report/
+
+# Local planning documents (keep on disk, exclude from GitHub).
+/docs/PLAN.md
+/MASTER_PROMPT.md
