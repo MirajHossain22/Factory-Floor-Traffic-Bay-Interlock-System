@@ -1,0 +1,143 @@
+Assessment check — 7 December 2026
+
+Source: Factory_Traffic_Bay_Interlock_Assessment.docx.pdf, all 3 pages.
+Scope: the assessment's functional requirements, source inspection, automated
+tests, and desktop/mobile screenshots. PASS means demonstrated in this simulator;
+it does not certify physical equipment or production readiness.
+
+1. Architecture (PDF page 1)
+
+PASS — REST transport: backend/src/server.js contains the required routes.
+PASS — Framework-independent domain: backend/src/domain has no HTTP or database
+       dependencies; engine tests inject time directly.
+PASS — Persistence: backend/src/persistence/store.js commits snapshots, audit
+       rows and event IDs together. HTTP tests restart against the same SQLite DB.
+PASS — Controller adapter: backend/src/adapters/controller.js simulates feedback.
+PASS — Multiple junctions: Registry stores separate engines. HTTP and browser
+       tests create and switch to a second junction with an independent queue.
+OPTIONAL — MQTT is not implemented; the PDF explicitly marks it as a bonus.
+
+2. Hard safety invariants (PDF page 1)
+
+PASS — No conflicting greens: signals.js checks outputs; engine.test.js checks
+       desired and actual signals through 3,000 deterministic random operations.
+PASS — GREEN -> YELLOW -> ALL_RED -> GREEN: transition guards and timing tests
+       enforce at least 5 seconds yellow and 2 seconds all-red. Regression tests
+       cover delayed acknowledgements and recovery during yellow.
+PASS — Commands instead of state writes: the command endpoint accepts the two
+       documented intents. The HTTP test rejects SET_STATE with status 400.
+PASS WITH ASSUMPTION — Desired and actual are separate; NACK/timeout degrades,
+       OFFLINE fails safe. A mismatch is allowed while an ACK is pending, up to
+       the timeout. Uncommanded divergence degrades. This grace interval is
+       documented in README section 2, rather than treating every send as a fault.
+
+3. Telemetry (PDF page 1, section 3A)
+
+PASS — Arrival and clearance events, required IDs, timestamp and sequence number.
+PASS — EMERGENCY > TRUCK > FORKLIFT > EMPLOYEE_VEHICLE priority ordering.
+PASS — Invalid payloads are rejected. Tests cover invalid directions, types,
+       non-ISO timestamps and unsafe sequence numbers.
+PASS — event_id deduplication: domain and concurrent HTTP tests; survives restart.
+PASS — Out-of-order events: per-vehicle sequence high-water marks and clearance
+       tombstones prevent late arrivals from resurrecting cleared vehicles.
+PASS — Queues remain nonnegative, including unknown clearance and fuzz cases.
+
+4. Scheduling (PDF pages 1–2, section 3B)
+
+PASS — Formula includes queue size, highest priority, oldest wait and starvation.
+       scoring.test.js checks numeric results, the 40-second boundary, empty
+       axes, ignored cleared vehicles, priority order and repeatability.
+PASS — Timers use setInterval/setTimeout; no blocking sleep in HTTP handlers.
+       Per-junction actors serialize ticks with commands and feedback.
+NOTE — SQLite calls and snapshot copies are synchronous; this is a small demo,
+       not evidence of bounded latency under production load.
+
+5. Emergency and manual policy (PDF page 2, section 3C)
+
+PASS — Emergency preemption bypasses minimum green and retains clearance.
+       An in-flight command must first resolve or time out, as documented.
+PASS — MANUAL_GREEN_REQUEST and RETURN_TO_AUTOMATIC are implemented.
+PASS — Conflicting operator policy is documented and tested: a different
+       operator needs higher priority to override the opposing axis.
+PASS — Emergency suspends manual control, which resumes if still valid.
+PASS — Manual expiration returns to automatic; defaults and caps are documented.
+
+6. Concurrency, controller APIs and recovery (PDF page 2, section 3D)
+
+PASS — Promise-chain actor per junction. HTTP test sends 50 concurrent requests
+       and verifies 25 applied events, 25 duplicates and consistent history.
+PASS — POST /api/controller/ack: ACK, NACK, OFFLINE, delayed ACK and TIMEOUT.
+       Browser tests exercise each response and recovery; regression tests cover
+       stale feedback and cancellation of scheduled auto-ACK on timeout.
+PASS — GET /api/junctions/:id/history: type/direction/mode filters; newest first.
+       SQLite triggers reject UPDATE and DELETE; this is application-level
+       immutability, not protection from an administrator altering the schema.
+PASS — POST /api/junctions: dynamic ID/name/configuration; invalid configuration
+       is rejected and clearance values cannot be shortened below the minimum.
+PASS — Mode, queues, audit and sequence records survive a backend restart.
+       README section 3 explains transaction boundaries and mid-transition boot.
+       Tests cover rollback, restart and renewed full yellow clearance.
+
+7. Operator console (PDF page 2, section 4)
+
+PASS — Intersection shows desired and actual lamps with individual text labels,
+       queue counts, mode and controller status. Polling updates without reload.
+PASS — Arrival/clearance, emergency, manual requests and simulated feedback.
+PASS — One-click concurrent stress test now sends five requests: truck arrival,
+       emergency arrival, duplicate emergency, manual request, unknown clearance.
+       Browser assertions check the request count, types, dedupe and final queue.
+PASS — History supports event type, direction and mode filters.
+PASS — Junction selector and creation form; duplicate creation displays an error.
+PASS — Loading message, disabled action buttons, rejection and offline banners.
+PASS — Desktop and 375 px mobile browser checks, including horizontal overflow.
+       Typography uses the local system font, readable labels and tabular numbers.
+
+8. Deliverables and README (PDF pages 1–3)
+
+PASS — Source, run instructions, REST Client requests, Postman collection and API
+       guide are present. README retains all six mandatory sections:
+       1 Architecture & Concurrency Strategy
+       2 Scheduling & State Machine
+       3 Crash Recovery Protocol
+       4 Assumptions / Questions / Requirement Issues
+       5 Implementation Status & Next Steps
+       6 AI / Tool Usage
+NOT VERIFIED — Time spent within the original 5–6 hour assessment window,
+       candidate understanding, evaluator access and submission to the employer.
+
+Changes from this review
+
+- Reduced the stress burst from six requests to the specified five.
+- Added four scoring/configuration tests and checked the burst in the browser.
+- Stopped browser tests from overwriting tracked documentation screenshots.
+- Replaced the unloaded Inter font reference with a local system-font stack,
+  raised small labels to 12 px, and kept controls at least 44 px tall.
+- Replaced generic interface copy with short operational descriptions and labeled
+  both desired and actual signal colors in text.
+
+Verification commands
+
+npm test          30 backend tests
+npm run build     Vite production build
+npm run test:e2e   2 Chrome browser scenarios, isolated in-memory backend
+
+Graphify
+
+Used the installed Graphify CLI from https://github.com/Graphify-Labs/graphify:
+  graphify extract . --code-only --no-cluster --max-workers 2 --out ../assessment-graph
+  graphify query "JunctionRuntime persistence controller" --graph ../assessment-graph/graphify-out/graph.json
+  graphify export html --graph ../assessment-graph/graphify-out/graph.json
+
+The graph is a local review artifact outside the Git checkout. It traces source
+relationships; it does not assert requirement coverage or test success. CSS,
+PDF and prose were reviewed separately. Graphify reported no extracted symbols
+for four files (Vite/Playwright config, main.jsx and the browser test), so those
+files were inspected directly. No hosted Graphify service was used.
+
+Remaining limits
+
+Single backend process; no authentication or rate limiting; indefinite audit,
+dedupe and tombstone retention; host-clock timing; no physical PLC reconciliation
+or independent hardware watchdog. These are documented demo limits. MQTT is the
+only explicitly optional assessment feature omitted. A public production rollout
+needs separate operational and security work.

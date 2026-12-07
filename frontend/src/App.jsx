@@ -30,8 +30,10 @@ function Arm({ d, st }) {
   return (
     <div className={`arm ${d}`}>
       <b>{d}</b>
-      <div className="lamps"><Lamp s={st.desired_signals[d]} label="desired" /><Lamp s={st.actual_signals[d]} label="actual" /></div>
-      <small>desired / actual</small><span className="signal-text">{st.actual_signals[d]}</span>
+      <div className="lamps">
+        <div><small>Desired</small><Lamp s={st.desired_signals[d]} label="desired" /><span className="signal-text">{st.desired_signals[d]}</span></div>
+        <div><small>Actual</small><Lamp s={st.actual_signals[d]} label="actual" /><span className="signal-text">{st.actual_signals[d]}</span></div>
+      </div>
       <div className="q">Queue {q.count}{q.highest_priority ? ` · ${q.highest_priority}` : ''}{q.count ? ` · ${q.oldest_wait_s}s` : ''}</div>
     </div>
   );
@@ -78,8 +80,7 @@ export default function App() {
       api.event({ event_id: dupId, junction_id: jid, vehicle_id: amb, event_type: 'VEHICLE_ARRIVED', vehicle_type: 'EMERGENCY', direction: 'EAST', sequence_no: 1, timestamp: new Date().toISOString() }),
       api.event({ event_id: dupId, junction_id: jid, vehicle_id: amb, event_type: 'VEHICLE_ARRIVED', vehicle_type: 'EMERGENCY', direction: 'EAST', sequence_no: 1, timestamp: new Date().toISOString() }), // duplicate
       manual('WEST', 1),
-      api.event({ event_id: nid(), junction_id: jid, vehicle_id: 'late', event_type: 'VEHICLE_CLEARED', vehicle_type: 'FORKLIFT', direction: 'SOUTH', sequence_no: 2, timestamp: new Date().toISOString() }), // out-of-order pair
-      api.event({ event_id: nid(), junction_id: jid, vehicle_id: 'late', event_type: 'VEHICLE_ARRIVED', vehicle_type: 'FORKLIFT', direction: 'SOUTH', sequence_no: 1, timestamp: new Date().toISOString() }),
+      api.event({ event_id: nid(), junction_id: jid, vehicle_id: 'late', event_type: 'VEHICLE_CLEARED', vehicle_type: 'FORKLIFT', direction: 'SOUTH', sequence_no: 2, timestamp: new Date().toISOString() }), // clearance without an arrival
     ];
     const res = await Promise.allSettled(calls);
     return res.map((r) => (r.status === 'fulfilled' ? (r.value.status ?? 'ok') : `✗ ${r.reason.code}`));
@@ -96,11 +97,11 @@ export default function App() {
         <form className="inline" onSubmit={(e) => { e.preventDefault(); act(async () => { const r = await api.create(newJ); setJid(r.id); setNewJ({ id: '', name: '' }); return r.id; }, 'Create junction'); }}>
           <label>Junction ID<input placeholder="e.g. junction-b" value={newJ.id} onChange={(e) => setNewJ({ ...newJ, id: e.target.value })} required /></label>
           <label>Junction name<input placeholder="e.g. Junction B" value={newJ.name} onChange={(e) => setNewJ({ ...newJ, name: e.target.value })} /></label>
-          <button disabled={busy} aria-label="+ Junction"><Icon name="plus" />Add junction</button>
+          <button disabled={busy} aria-label="Add junction"><Icon name="plus" />Add junction</button>
         </form>
       </header>
 
-      <div className="page-heading"><div><h2>{st.name}</h2><p>Monitor traffic, coordinate access, and keep every movement visible.</p></div><span className="connection" role="status">{busy && <Icon name="clock" />}{busy ? 'Sending command...' : err ? 'Connection needs attention' : 'Live updates / every second'}</span></div>
+      <div className="page-heading"><div><h2>{st.name}</h2><p>Vehicle queues and signal status.</p></div><span className="connection" role="status">{busy && <Icon name="clock" />}{busy ? 'Sending command...' : err ? 'Connection needs attention' : 'Updates every second'}</span></div>
       <section className="metrics" aria-label="Junction overview">
         <div><span>Vehicles waiting</span><strong>{st.vehicles.length}</strong><small>Across all four approaches</small></div>
         <div><span>Controller</span><strong className={unhealthy ? 'warn' : ''}>{st.controller.status.replaceAll('_', ' ')}</strong><small>{st.pending_command ? 'Awaiting confirmation' : 'No command in flight'}</small></div>
@@ -119,7 +120,7 @@ export default function App() {
         </div>
 
         <div className="card">
-          <h2>Operator & simulation <span className="simulation-tag">SIMULATED PLC</span></h2><p className="section-note">Send an intent. The controller manages safe clearance.</p><h3>Vehicle telemetry</h3>
+          <h2>Operator & simulation <span className="simulation-tag">SIMULATED PLC</span></h2><p className="section-note">Signal changes follow yellow and all-red clearance.</p><h3>Vehicle telemetry</h3>
           <div className="row">
             <select aria-label="Vehicle direction" value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value })}>{DIRS.map((d) => <option key={d}>{d}</option>)}</select>
             <select aria-label="Vehicle type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{TYPES.map((d) => <option key={d}>{d}</option>)}</select>
@@ -144,7 +145,7 @@ export default function App() {
       </section>
 
       <section className="card">
-        <h2>Audit history</h2><p className="section-note">A permanent record of junction activity. Most recent events appear first.</p>
+        <h2>Audit history</h2><p className="section-note">Junction events, newest first.</p>
         <div className="row">
           <select aria-label="Filter type" value={filter.type} onChange={(e) => setFilter({ ...filter, type: e.target.value })}>{EVENT_TYPES.map((t) => <option key={t} value={t}>{t || 'any event type'}</option>)}</select>
           <select aria-label="Filter direction" value={filter.direction} onChange={(e) => setFilter({ ...filter, direction: e.target.value })}>{['', ...DIRS].map((t) => <option key={t} value={t}>{t || 'any direction'}</option>)}</select>

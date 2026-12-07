@@ -2,7 +2,7 @@
 
 # Factory Floor Traffic & Bay Interlock System
 
-**An operator console for simulated factory traffic, safe clearance, and bay control.**
+Vehicle queues, signal control, and controller fault simulation.
 
 ![Node.js](https://img.shields.io/badge/Node.js-22.12%2B-339933?logo=nodedotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white)
@@ -34,7 +34,7 @@ npm run frontend
 
 Console: http://localhost:5173. API: http://127.0.0.1:4000. The backend binds to loopback by default. `PORT`, `HOST`, and `DB_PATH` override backend settings. With `npm run backend`, the database is `backend/data/interlock.db`. `API_TARGET` overrides the frontend development proxy.
 
-Browser checks: `npm run test:e2e` uses installed Google Chrome and isolated in-memory servers on ports 43100/43174. To use Playwright Chromium, run `cd frontend && npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium`. No assessment database is touched by tests.
+Browser checks: `npm run test:e2e` uses installed Google Chrome and isolated in-memory servers on ports 43100/43174. To use Playwright Chromium, run `cd frontend && npx playwright install chromium` and set `PLAYWRIGHT_CHANNEL=chromium`. Tests use isolated databases; browser screenshots go into the ignored test-results folder.
 
 API examples: [REST Client requests](api/requests.http), [Postman collection](api/postman_collection.json), and [API guide](api/README.md).
 
@@ -95,13 +95,13 @@ For each axis:
 
 `score = 2 * queue + highest_vehicle_priority + 0.5 * oldest_wait_seconds + starvation_bonus`
 
-Priorities: EMERGENCY 1000, TRUCK 10, FORKLIFT 6, EMPLOYEE_VEHICLE 2. After 40 seconds, starvation contributes `100 + (wait_seconds - 40)`. Ties retain the current axis. Automatic operation has an 8-second minimum green and 30-second maximum green when the other axis is waiting. The maximum-green guard reserves the next grant for that waiting axis even if its score remains lower; emergency/manual decisions take precedence. Timings and scoring can be supplied when creating a junction.
+Priorities: EMERGENCY 1000, TRUCK 10, FORKLIFT 6, EMPLOYEE_VEHICLE 2. At 40 seconds, starvation contributes `100 + (wait_seconds - 40)`. Ties retain the current axis. Automatic operation has an 8-second minimum green and 30-second maximum green when the other axis is waiting. The maximum-green guard reserves the next grant for that waiting axis even if its score remains lower; emergency/manual decisions take precedence. Timings and scoring can be supplied when creating a junction.
 
 Operator policy:
 
 - One operator can replace its own manual request. A different operator requesting the opposite axis must have strictly greater priority; otherwise the command is rejected and audited.
 - Emergencies bypass minimum green, retain mandatory clearance, and suspend manual control. Manual resumes after emergencies clear if its TTL remains valid.
-- Manual requests expire after 60 seconds by default; requested duration is capped at 300 seconds. Commands during emergency or unhealthy operation are rejected.
+- Manual requests expire after 60 seconds by default; requested duration is capped at 300 seconds. Manual green requests during emergency or unhealthy operation are rejected.
 - Emergency axes remain active until their emergency vehicles clear; otherwise the oldest emergency wins. An in-flight controller command must resolve or time out before preemption progresses.
 
 Desired and actual signals are separate. Only a matching ACK confirms the commanded signals. A bounded pending mismatch is expected; an uncommanded mismatch, NACK, or 3-second timeout causes DEGRADED. OFFLINE causes FAIL_SAFE. Both modes attempt the clearance sequence toward ALL_RED and hold; they never grant a new green. Red commands are still tracked and acknowledged. A late ACK for a timed-out command forces degraded handling and cannot overwrite a newer confirmed state.
@@ -133,7 +133,7 @@ The HTTP integration test kills/restarts a child backend using the same SQLite d
 
 Implemented: required REST endpoints, domain separation, deterministic scheduling, safe transitions, manual arbitration/expiry, emergency preemption, desired/actual tracking, controller fault simulation and recovery, persistence, immutable/filterable audit, dynamic junction creation, responsive console, and error/loading/disabled states.
 
-Validation: **26 backend tests and 2 Chrome tests pass**. `npm test` includes original invariants/fuzz plus regression and real-HTTP concurrency/restart tests. `npm run build` produces the frontend bundle. Browser tests cover console controls, junction management, history filters, mobile overflow, offline feedback, controller failures and recovery.
+Validation: **30 backend tests and 2 Chrome tests pass**. `npm test` includes original invariants/fuzz plus regression and real-HTTP concurrency/restart tests. `npm run build` produces the frontend bundle. Browser tests cover console controls, junction management, history filters, mobile overflow, offline feedback, controller failures and recovery.
 
 Future work, in order: real PLC reconciliation/watchdog; authentication/authorization; monotonic timing and durable outbox; database-backed sequence/dedupe retention and multi-process ownership; optional MQTT/SSE; configurable scoring controls in the UI. Planning and continuation documents are retained locally and excluded from Git tracking.
 
@@ -141,8 +141,8 @@ Future work, in order: real PLC reconciliation/watchdog; authentication/authoriz
 
 Claude generated the supplied scaffold, initial engine, tests, console, and draft documentation (as reported by the candidate). OpenAI Codex inspected the assignment PDF and scaffold, implemented safety/recovery and validation fixes, added backend/HTTP/browser tests, updated dependencies and console accessibility/error handling, and prepared the plan, API guide, continuation prompt, and ZIP. Local Node tests, SQLite, Vite, npm audit, and Playwright were used for verification.
 
-This disclosure does not claim that the candidate personally wrote or reviewed every line. Before submitting, the candidate should run the project and be able to explain the actor queue, atomic persistence, clearance timing, arbitration policy, and limits of simulated controller acknowledgements.
+The candidate still needs to review the implementation and complete the submission. Graphify was used locally to trace code relationships; its graph does not verify runtime safety. The PDF requirements were checked against the source and tests in [Assessment check](docs/ASSESSMENT_CHECK.txt).
 
 Console screenshots: [desktop](docs/console-desktop.png) and [mobile](docs/console-mobile.png).
 
-README presentation draws on the badges and navigation resources collected in [Beautify GitHub Profile](https://github.com/rzashakeri/beautify-github-profile). It is a reference collection, not an installed Codex skill.
+README presentation draws on the badges and navigation resources collected in [Beautify GitHub Profile](https://github.com/rzashakeri/beautify-github-profile).
