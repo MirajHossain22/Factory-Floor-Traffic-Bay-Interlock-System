@@ -9,7 +9,7 @@ Vehicle queues, signal control, and controller fault simulation.
 ![SQLite](https://img.shields.io/badge/SQLite-persistent-003B57?logo=sqlite&logoColor=white)
 ![PLC](https://img.shields.io/badge/PLC-simulated-E3A008)
 
-[Quick start](#quick-start) · [Live demo hosting](#live-demo-hosting) · [Architecture](#1-architecture--concurrency-strategy) · [API guide](api/README.md)
+[Live console](https://factory-floor-traffic-bay-interlock-n76v.onrender.com) · [API health](https://factory-floor-traffic-bay-interlock-gcr5.onrender.com/api/health) · [Quick start](#quick-start) · [Architecture](#1-architecture--concurrency-strategy)
 
 </div>
 
@@ -47,19 +47,19 @@ API examples: [REST Client requests](api/requests.http), [Postman collection](ap
 
 ## Live demo hosting
 
-**Recommended: Render, with a static frontend and a paid Node web service with a persistent disk.** This matches the existing long-running actor timers and SQLite database without changing the domain engine. Use one backend instance. The production frontend needs an `/api` rewrite; Vite's development proxy is not included in the build.
+The live demo uses a [Render Static Site for the console](https://factory-floor-traffic-bay-interlock-n76v.onrender.com) and a [Render Web Service for the API](https://factory-floor-traffic-bay-interlock-gcr5.onrender.com/api/health). The API root returns 404 by design; `/api/health` is its health check. The frontend rewrites `/api/*` requests to the backend. Use one backend instance because the runtime keeps per-junction actors in process.
 
 | Component | Render setting |
 | --- | --- |
 | Backend | Node Web Service; repository root directory; build command `node --version`; start command `npm run backend` |
-| Backend environment | `HOST=0.0.0.0`, `NODE_VERSION=22.22.0`, `DB_PATH=/var/data/interlock.db`; use Render's supplied `PORT` |
-| Persistent storage | Attach a disk at `/var/data` on a paid service |
+| Backend environment | `HOST=0.0.0.0`, `NODE_VERSION=22.22.0`, `DB_PATH=/tmp/interlock.db` on the free plan; use Render's supplied `PORT` |
+| Persistent storage | For lasting data, upgrade the backend, attach a disk at `/var/data`, and change `DB_PATH` to `/var/data/interlock.db` |
 | Health check | `/api/health` |
 | Frontend | Static Site; repository root directory; build command `npm --prefix frontend ci && npm run build`; publish directory `frontend/dist` |
 | Frontend environment | `NODE_VERSION=22.22.0` |
-| Frontend rewrite | Source `/api/*`; destination `https://YOUR-BACKEND.onrender.com/api/*`; action **Rewrite** |
+| Frontend rewrite | Source `/api/*`; destination `https://factory-floor-traffic-bay-interlock-gcr5.onrender.com/api/*`; action **Rewrite** |
 
-Replace the backend hostname after creating the service. Check `/api/health` through the frontend URL, then test an arrival, command, history filter, and backend restart before sharing the demo. Hosting has not been provisioned or verified remotely.
+The console and backend health check were opened successfully. The live deployment was not part of the automated test suite; local tests cover the arrival, command, history, and recovery flows.
 
 Render's free backend is suitable only for a disposable demonstration: it sleeps after 15 idle minutes and loses SQLite data on restart, redeploy, or spin-down. For a free demo, omit the disk and use `DB_PATH=/tmp/interlock.db`. Railway with a volume is another suitable option; Hobby starts at $5/month with resource usage counted toward that amount. GitHub Pages alone cannot run this backend.
 
